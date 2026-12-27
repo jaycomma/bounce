@@ -1,0 +1,25 @@
+Never use the system certificate check: it needs a function that iOS 14 does not have and aborts.
+
+--- a/cmd/sing-box/main.go
++++ b/cmd/sing-box/main.go
+@@ -1,5 +1,6 @@
+ //go:build !generate_completions
+ 
++//go:debug x509usefallbackroots=1
+ package main
+ 
+ import "github.com/sagernet/sing-box/log"
+--- a/common/certificate/ios14_roots.go
++++ b/common/certificate/ios14_roots.go
+@@ -0,0 +1,11 @@
++//go:build ios
++
++package certificate
++
++import "crypto/x509"
++
++func init() {
++	pool := x509.NewCertPool()
++	pool.AppendCertsFromPEM([]byte(mozillaIncludedPEM()))
++	x509.SetFallbackRoots(pool)
++}

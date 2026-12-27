@@ -1,0 +1,69 @@
+sing-tun only treats GOOS=darwin as an Apple system when choosing routes and the gateway.
+
+--- a/tun.go
++++ b/tun.go
+@@ -190,7 +190,7 @@
+ 			if HasNextAddress(o.Inet4Address[0], 1) {
+ 				return o.Inet4Address[0].Addr().Next()
+ 			}
+-		case "darwin":
++		case "darwin", "ios":
+ 			return o.Inet4Address[0].Addr()
+ 		default:
+ 			if !o.InterfaceScope {
+@@ -216,7 +216,7 @@
+ 			if HasNextAddress(o.Inet6Address[0], 1) {
+ 				return o.Inet6Address[0].Addr().Next()
+ 			}
+-		case "darwin":
++		case "darwin", "ios":
+ 			return o.Inet6Address[0].Addr()
+ 		default:
+ 			if !o.InterfaceScope {
+--- a/tun_rules.go
++++ b/tun_rules.go
+@@ -105,7 +105,7 @@
+ 	return ranges.Merge(uidRanges)
+ }
+ 
+-const autoRouteUseSubRanges = runtime.GOOS == "darwin"
++const autoRouteUseSubRanges = runtime.GOOS == "darwin" || runtime.GOOS == "ios"
+ 
+ func (o *Options) BuildAutoRouteRanges(underNetworkExtension bool) ([]netip.Prefix, error) {
+ 	var routeRanges []netip.Prefix
+@@ -113,7 +113,7 @@
+ 		var inet4Ranges []netip.Prefix
+ 		if len(o.Inet4RouteAddress) > 0 {
+ 			inet4Ranges = slices.Clone(o.Inet4RouteAddress)
+-			if runtime.GOOS == "darwin" {
++			if runtime.GOOS == "darwin" || runtime.GOOS == "ios" {
+ 				for _, address := range o.Inet4Address {
+ 					if address.Bits() < 32 {
+ 						inet4Ranges = append(inet4Ranges, address.Masked())
+@@ -135,7 +135,7 @@
+ 			} else {
+ 				inet4Ranges = []netip.Prefix{netip.PrefixFrom(netip.IPv4Unspecified(), 0)}
+ 			}
+-		} else if runtime.GOOS == "darwin" {
++		} else if runtime.GOOS == "darwin" || runtime.GOOS == "ios" {
+ 			for _, address := range o.Inet4Address {
+ 				if address.Bits() < 32 {
+ 					inet4Ranges = append(inet4Ranges, address.Masked())
+@@ -163,7 +163,7 @@
+ 		var inet6Ranges []netip.Prefix
+ 		if len(o.Inet6RouteAddress) > 0 {
+ 			inet6Ranges = slices.Clone(o.Inet6RouteAddress)
+-			if runtime.GOOS == "darwin" {
++			if runtime.GOOS == "darwin" || runtime.GOOS == "ios" {
+ 				for _, address := range o.Inet6Address {
+ 					if address.Bits() < 128 {
+ 						inet6Ranges = append(inet6Ranges, address.Masked())
+@@ -185,7 +185,7 @@
+ 			} else {
+ 				inet6Ranges = []netip.Prefix{netip.PrefixFrom(netip.IPv6Unspecified(), 0)}
+ 			}
+-		} else if runtime.GOOS == "darwin" {
++		} else if runtime.GOOS == "darwin" || runtime.GOOS == "ios" {
+ 			for _, address := range o.Inet6Address {
+ 				if address.Bits() < 128 {
+ 					inet6Ranges = append(inet6Ranges, address.Masked())

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bounce remote</title><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--mint:#3df09a;--teal:#0fb8a6;--ink:#06100d;--card:rgba(255,255,255,.065);--edge:rgba(255,255,255,.08);--dim:rgba(255,255,255,.6)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--ink);color:#fff;font:500 16px/1.4 ui-rounded,"SF Pro Rounded","Segoe UI Variable","Segoe UI",system-ui,sans-serif;min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body:before,body:after{content:"";position:fixed;z-index:-1;border-radius:50%;filter:blur(90px);opacity:.28;animation:drift 14s ease-in-out infinite alternate}
+body:before{width:60vw;height:60vw;left:-15vw;top:-30vw;background:var(--mint)}body:after{width:50vw;height:50vw;right:-15vw;bottom:-25vw;background:#12a5c9;animation-duration:18s}
+@keyframes drift{to{transform:translate(6vw,8vh) scale(1.12)}}
+main{max-width:1040px;margin:0 auto;padding:28px 20px 60px;display:grid;gap:16px}
+header{display:flex;align-items:center;gap:14px}header img{width:44px;border-radius:12px}h1{font-size:28px;font-weight:800;letter-spacing:-.02em;flex:1}
+.pill{padding:6px 14px;border-radius:99px;font-size:14px;font-weight:600;background:rgba(61,240,154,.14);color:var(--mint)}.pill.bad{background:rgba(255,100,100,.15);color:#ff8585}
+.card{background:var(--card);border:1px solid var(--edge);border-radius:24px;padding:20px}
+.now{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between}.now small{color:var(--dim);font-weight:600}
+#name{font-size:clamp(28px,5vw,42px);font-weight:800;letter-spacing:-.02em;transition:transform .5s cubic-bezier(.3,1.7,.5,1),opacity .2s;overflow-wrap:anywhere}#name.out{transform:translateY(18px);opacity:0}
+#net{color:var(--dim);white-space:pre-wrap;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-weight:650;color:#fff;background:rgba(255,255,255,.09);border:0;border-radius:18px;padding:0 20px;min-height:52px;cursor:pointer;transition:transform .35s cubic-bezier(.3,1.8,.5,1),background .2s}
+button:hover{background:rgba(255,255,255,.15)}button:active{transform:scale(.94);transition-duration:.08s}button.go{background:linear-gradient(135deg,var(--mint),var(--teal));color:var(--ink);padding:0 30px}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+input{font:inherit;color:#fff;background:rgba(255,255,255,.07);border:1px solid var(--edge);border-radius:16px;height:50px;padding:0 18px;width:100%}input::placeholder{color:rgba(255,255,255,.35)}
+.tools{display:grid;grid-template-columns:1fr auto auto;gap:10px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+#list button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:var(--card);border:1px solid var(--edge);min-height:56px;padding:0 16px}
+#list button span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#list button.on{border-color:var(--mint);background:rgba(61,240,154,.14)}
+.ms{font-size:13px;font-weight:700;color:var(--mint);flex:none}.ms.mid{color:#ffb84d}.ms.no{color:#ff7a7a}
+#more,#msg{color:var(--dim);text-align:center}#login{max-width:440px;margin:12vh auto 0;display:grid;gap:14px}[hidden]{display:none!important}
+@media(max-width:560px){.tools{grid-template-columns:1fr 1fr}.tools input{grid-column:1/-1}.now .row{width:100%}.now .row .go,#fast{flex:1}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<header><img src="icon.png" alt=""><h1>Bounce</h1><span class="pill" id="state" role="status">Connecting</span></header>
+<form id="login" class="card" hidden><b>Enter the Clash API secret</b><span style="color:var(--dim)">In the Bounce app: Settings, Clash API, Secret.</span><input id="key" type="password" autocomplete="off" aria-label="Secret"><button class="go">Sign in</button></form>
+<div id="app" hidden style="display:grid;gap:16px">
+<section class="card now"><div><small>Current proxy</small><div id="name">…</div><div id="net">&nbsp;</div></div>
+<div class="row"><button id="prev" aria-label="Previous proxy">◀&#xFE0E;</button><button id="rand" class="go">Random</button><button id="next" aria-label="Next proxy">▶&#xFE0E;</button><button id="fast">Fastest of 10</button></div></section>
+<section class="tools"><input id="q" type="search" placeholder="Find a proxy" aria-label="Find a proxy"><button id="test">Test shown</button><button id="sort" aria-pressed="false">Sort by speed</button></section>
+<section id="list"></section><div id="more"></div></div><div id="msg" role="status"></div>
+</main><script>
+const $=i=>document.getElementById(i),ms={};let key='',all=[],now='',shown=[],last=null,sorted=false,busy=false;
+try{key=decodeURIComponent(location.hash.slice(1))||localStorage.bounce||'';if(location.hash)history.replaceState(null,'',location.pathname)}catch(e){}
+async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{Authorization:'Bearer '+key}});if(r.status===401){const e=new Error('auth');e.auth=true;throw e}if(!r.ok)throw new Error('HTTP '+r.status);return r.status===204?null:r.json()}
+const size=n=>n<1e3?Math.round(n)+' B':n<1e6?(n/1e3).toFixed(n<1e4?1:0)+' KB':n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
+function state(t,bad){$('state').textContent=t;$('state').classList.toggle('bad',!!bad)}
+function setNow(n){if(n===now)return;now=n;const e=$('name');e.classList.add('out');setTimeout(()=>{e.textContent=n;e.classList.remove('out')},180);draw()}
+function draw(){const q=$('q').value.toLowerCase();let a=all.filter(n=>n.toLowerCase().includes(q));if(sorted){const r=n=>ms[n]>0?ms[n]:ms[n]===0?2e6:1e6;a=[...a].sort((x,y)=>r(x)-r(y))}
+ if(!q&&!sorted){const i=a.indexOf(now);if(i>60)a=[now,...a.filter(n=>n!==now)]}
+ shown=a.slice(0,120);const f=document.createDocumentFragment();for(const n of shown){const b=document.createElement('button'),s=document.createElement('span'),m=document.createElement('span');s.textContent=n;m.className='ms'+(ms[n]===0?' no':ms[n]>800?' mid':'');m.textContent=ms[n]===undefined?'':ms[n]?ms[n]+' ms':'No answer';b.append(s,m);if(n===now){b.className='on';b.setAttribute('aria-current','true')}b.onclick=()=>pick(n);f.append(b)}
+ $('list').replaceChildren(f);$('more').textContent=a.length>shown.length?`Showing ${shown.length} of ${a.length}. Search to narrow it down.`:a.length?'':'Nothing found.'}
+async function load(){if(busy)return;try{const p=await api('/proxies/PROXY');$('login').hidden=true;$('app').hidden=false;try{localStorage.bounce=key}catch(e){}
+ if(p.all.length!==all.length||p.all[0]!==all[0]){all=p.all;now='';}setNow(p.now);state('Protected');$('msg').textContent='';
+ const c=await api('/connections'),t=performance.now();if(last&&t>last.t){const d=(t-last.t)/1e3;$('net').textContent=`↓ ${size(Math.max(0,c.downloadTotal-last.d)/d)}/s   ↑ ${size(Math.max(0,c.uploadTotal-last.u)/d)}/s   ${(c.connections||[]).length} open`}last={t,d:c.downloadTotal,u:c.uploadTotal}
+ }catch(e){if(e.auth){$('login').hidden=false;$('app').hidden=true;state('Signed out',true)}else{state('Not reachable',true);$('msg').textContent='Bounce answers only while protection is on.'}}}
+async function pick(n){try{await api('/proxies/PROXY',{method:'PUT',body:JSON.stringify({name:n})});setNow(n)}catch(e){$('msg').textContent='Could not switch. Try again.'}}
+async function test(n){try{ms[n]=(await api('/proxies/'+encodeURIComponent(n)+'/delay?timeout=8000&url='+encodeURIComponent('https://www.gstatic.com/generate_204'))).delay}catch(e){ms[n]=0}draw()}
+async function many(a){busy=true;const q=[...a];await Promise.all([...Array(6)].map(async()=>{while(q.length)await test(q.shift())}));busy=false}
+const step=d=>all.length&&pick(all[(all.indexOf(now)+d+all.length)%all.length]),some=k=>all.filter(n=>n!==now).sort(()=>Math.random()-.5).slice(0,k);
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('rand').onclick=()=>{const r=some(1)[0];if(r)pick(r)};
+$('fast').onclick=async e=>{const b=e.currentTarget,a=some(10);b.disabled=true;b.textContent='Testing…';await many(a);b.disabled=false;b.textContent='Fastest of 10';const w=a.filter(n=>ms[n]>0).sort((x,y)=>ms[x]-ms[y])[0];if(w)pick(w);else $('msg').textContent='None of those 10 answered.'};
+$('test').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Testing…';await many(shown.slice(0,40));b.disabled=false;b.textContent='Test shown'};
+$('sort').onclick=e=>{sorted=!sorted;e.currentTarget.setAttribute('aria-pressed',sorted);e.currentTarget.textContent=sorted?'List order':'Sort by speed';draw()};$('q').oninput=draw;
+$('login').onsubmit=e=>{e.preventDefault();key=$('key').value.trim();load()};
+load();setInterval(()=>document.hidden||load(),2000);
+</script></body></html>

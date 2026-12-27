@@ -1,0 +1,11 @@
+#!/bin/sh
+P=/Library/LaunchDaemons/com.bouncetweak.bounce.plist
+if [ "$1" = remove ]; then
+  /usr/local/bin/bounce off >/dev/null 2>&1
+  launchctl unload "$P" 2>/dev/null; sleep 1
+  /usr/local/bin/bounce fastpath 1 >/dev/null 2>&1
+  uicache -u /Applications/Bounce.app 2>/dev/null
+else
+  launchctl unload "$P" 2>/dev/null
+fi
+exit 0

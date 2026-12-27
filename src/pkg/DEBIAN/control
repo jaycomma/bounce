@@ -1,0 +1,11 @@
+Package: com.bouncetweak.bounce
+Name: Bounce
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: System-wide proxy switcher with a kill switch for iOS 14.
+ Sends every app through your HTTP or SOCKS5 proxies and blocks everything else.
+ Switch from the app, with the volume buttons, or from a computer with the Clash API.
+Maintainer: bouncetweak
+Author: bouncetweak
+Section: Networking
+Depends: firmware (>= 14.0), firmware (<< 15.0)

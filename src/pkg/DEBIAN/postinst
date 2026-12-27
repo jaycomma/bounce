@@ -1,0 +1,7 @@
+#!/bin/sh
+mkdir -p /var/root/Library/Bounce; chmod 700 /var/root/Library/Bounce
+P=/Library/LaunchDaemons/com.bouncetweak.bounce.plist
+launchctl unload "$P" 2>/dev/null
+launchctl load -w "$P"
+uicache -p /Applications/Bounce.app 2>/dev/null
+exit 0
