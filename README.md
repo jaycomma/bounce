@@ -19,7 +19,7 @@ iOS 14 version with a rootful jailbreak, so other phones have a fair shot. Rootl
 
 - your iPhone model, exact iOS version and jailbreak
 - what you tapped right before it went wrong
-- the log from the Activity screen, or from `bounce log` as root
+- what the Activity screen shows under History and Engine, or the output of `bounce log` as root
 
 Issues are public, so take proxy addresses, passwords and anything else private out of the log first.
 If it works on your phone, I'd love to hear that too.
