@@ -1,13 +1,28 @@
-# Bounce
+# 🦗 Bounce Proxy Switcher
 
-A system-wide proxy switcher with a kill switch, for jailbroken iPhones on iOS 14.
+**A system-wide proxy switcher for iOS 14, in the spirit of sing-box. Tap the cricket and your whole phone hops to a new IP.**
 
-sing-box and similar apps need iOS 15 or newer. Bounce brings the same idea to iOS 14: one tap sends every app through
-your own HTTP or SOCKS5 proxies, and a firewall blocks anything that tries to go around them.
+I made Bounce because iOS 14 never got a good one. sing-box and apps like it want iOS 15 or newer, and my old iPhone XR is
+staying on 14.7.1. So here it is: every app goes through your own HTTP or SOCKS5 proxies, and a kill switch blocks
+anything that tries to sneak around them.
+
+Don't like the IP you landed on? Press volume up twice. New one. You don't even have to unlock the phone.
 
 ![The Home and Settings screens](screenshot.png)
 
-**Tested on one phone only: iPhone XR, iOS 14.7.1, unc0ver.** Other rootful iOS 14 jailbreaks may work. Rootless ones will not.
+## Will it work on my phone?
+
+**Built and tested on an iPhone XR with iOS 14.7.1 and unc0ver.** That's the only phone it has met so far. It installs on any
+iOS 14 version with a rootful jailbreak, so other phones have a fair shot. Rootless jailbreaks won't work.
+
+**Did it crash on another iOS 14 version? [Open an issue](https://github.com/jaycomma/bounce/issues/new) and tell me.** Include:
+
+- your iPhone model, exact iOS version and jailbreak
+- what you tapped right before it went wrong
+- the log from the Activity screen, or from `bounce log` as root
+
+Issues are public, so take proxy addresses, passwords and anything else private out of the log first.
+If it works on your phone, I'd love to hear that too.
 
 ## What it does
 
@@ -21,7 +36,9 @@ your own HTTP or SOCKS5 proxies, and a firewall blocks anything that tries to go
 
 ## Install
 
-1. Download the `.deb` from the releases page and install it with Filza, or `dpkg -i` as root.
+You bring the proxies, Bounce does the hopping.
+
+1. Download the `.deb` from the [releases page](https://github.com/jaycomma/bounce/releases/latest) and install it with Filza, or `dpkg -i` as root.
 2. Open Bounce, add a proxy list, and tap the cricket.
 
 To undo everything, turn protection off and remove the package. Your lists stay in `/var/root/Library/Bounce` until you delete that folder. If the phone ever stays offline, run `bounce pf-off` as root.
