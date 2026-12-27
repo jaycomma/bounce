@@ -16,4 +16,4 @@ cp "$D/LICENSE" "$D/NOTICE" $S/usr/local/share/doc/bounce/
 find $S -type d -exec chmod 755 {} +; find $S -type f -exec chmod 644 {} +
 chmod 755 $S/DEBIAN/postinst $S/DEBIAN/prerm $A/Bounce $S/usr/local/bin/bounce $S/usr/local/libexec/bounce-core
 F="$P/Bounce_$(sed -n 's/^Version: //p' "$K/DEBIAN/control")_iphoneos-arm.deb"
-fakeroot sh -c "chown -R 0:0 $S; dpkg-deb -Zxz -z9 -b $S $F"; echo PKG_OK
+fakeroot sh -c "chown -R 0:0 $S; dpkg-deb -Zxz -z${XZ:-9} -b $S $F"; echo PKG_OK

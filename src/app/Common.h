@@ -13,6 +13,9 @@ void Confirm(NSString *title, NSString *message, NSString *button, BOOL red, voi
 void Ask(NSString *title, NSString *message, NSString *text, NSString *hint, NSString *button, UIKeyboardType k, void (^then)(NSString *));
 UIViewController *TopVC(void);
 void Tick(void);
+#ifdef SNAP
+extern NSString *Demo; // test builds only: made-up data for pictures. Holds the phase to show
+#endif
 void Thump(void);
 
 // The four tabs. Each one is told when it appears and disappears.
@@ -22,9 +25,16 @@ void Thump(void);
 - (void)vanish;
 @end
 @interface HomeVC : TabVC
+- (void)poll;
+- (void)toggle;
+- (void)step:(NSString *)path;
 @end
 @interface ProxiesVC : TabVC
 - (void)testShown;
+- (void)add;
+@end
+@interface AddVC : UIViewController // the sheet for adding a list
+@property(nonatomic, copy) void (^done)(NSDictionary *added);
 @end
 @interface ActivityVC : TabVC
 - (void)showTab:(NSInteger)i;

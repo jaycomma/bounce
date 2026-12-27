@@ -17,7 +17,7 @@ type flow struct {
 	Dst   string `json:"dst"`
 	Port  int    `json:"port"`
 	Count int    `json:"packets"`
-	Kind  string `json:"kind"` // proxy, lan-reply, lan, dhcp, LEAK
+	Kind  string `json:"kind"` // proxy, lan-reply, lan, dhcp, lookup, LEAK
 	Note  string `json:"note,omitempty"`
 }
 
@@ -127,8 +127,11 @@ func sniff(d time.Duration, a allowed) ([]flow, map[string]string) {
 		lan = append(lan, x)
 	}
 	var all []flow
-	for range names {
+	for i := range names {
 		r := <-ch
+		if i == 0 && a.lookups != nil {
+			a.lookups()
+		}
 		for f, c := range r.f {
 			sport := 0
 			if i := strings.IndexByte(f.Kind, ':'); i >= 0 {
@@ -151,6 +154,8 @@ func sniff(d time.Duration, a allowed) ([]flow, map[string]string) {
 				f.Kind = "lan"
 			case f.Proto == "udp" && f.Port == 67:
 				f.Kind = "dhcp"
+			case f.Proto == "tcp" && f.Port == 443 && ownLookup(f.Dst, sport):
+				f.Kind = "lookup" // the proxy company's hostname, see resolve
 			default:
 				f.Kind = "LEAK"
 				f.Note += fmt.Sprintf(" from port %d", sport)

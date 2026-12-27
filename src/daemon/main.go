@@ -54,7 +54,20 @@ func main() {
 			secs, _ = strconv.Atoi(os.Args[2])
 		}
 		e := newEngineReadOnly()
-		fl, notes := sniff(time.Duration(secs)*time.Second, e.allowSets())
+		a := e.allowSets()
+		a.lookups = func() { // only the service knows which connections were its own lookups
+			req, _ := http.NewRequest("GET", "http://"+apiAddr+"/lookups", nil)
+			req.Header.Set("Authorization", "Bearer "+token())
+			if r, err := (&http.Client{Timeout: 5 * time.Second}).Do(req); err == nil {
+				m := map[string]time.Time{}
+				json.NewDecoder(r.Body).Decode(&m)
+				r.Body.Close()
+				for k, t := range m {
+					lookups.Store(k, t)
+				}
+			}
+		}
+		fl, notes := sniff(time.Duration(secs)*time.Second, a)
 		b, _ := json.MarshalIndent(map[string]any{"flows": fl, "interfaces": notes}, "", " ")
 		fmt.Println(string(b))
 	case "sc":
@@ -123,7 +136,7 @@ func main() {
 			v = os.Args[3]
 		}
 		call("POST", "/settings", map[string]any{os.Args[2]: v})
-	case "status", "on", "off", "next", "previous", "random", "fastest", "exitip", "leakcheck", "groups", "settings", "log", "connections", "reset":
+	case "status", "on", "off", "next", "previous", "random", "fastest", "exitip", "leakcheck", "groups", "settings", "log", "report", "connections", "reset":
 		cli(cmd)
 	case "import":
 		b, err := os.ReadFile(os.Args[3])
@@ -131,13 +144,17 @@ func main() {
 			fmt.Println(err)
 			os.Exit(1)
 		}
-		call("POST", "/groups", map[string]string{"name": os.Args[2], "data": string(b)})
+		kind := "http"
+		if len(os.Args) > 4 && strings.HasPrefix(os.Args[4], "socks") {
+			kind = "socks"
+		}
+		call("POST", "/groups", map[string]string{"name": os.Args[2], "data": string(b), "type": kind})
 	case "select":
 		call("POST", "/select", map[string]string{"tag": os.Args[2]})
 	case "use":
 		call("POST", "/group", map[string]string{"id": os.Args[2]})
 	default:
-		fmt.Println("bounce on|off|status|next|previous|random|fastest|exitip|leakcheck|groups|use <list id>|select <proxy>|import <name> <file>|settings|set <key> <value>|reset|log|connections|sniff [secs]|pf-off")
+		fmt.Println("bounce on|off|status|next|previous|random|fastest|exitip|leakcheck|groups|use <list id>|select <proxy>|import <name> <file> [socks5]|settings|set <key> <value>|reset|log|report|connections|sniff [secs]|pf-off")
 	}
 }
 
@@ -163,6 +180,7 @@ type allowed struct {
 	ports   map[int]bool
 	serve   map[int]bool // our own ports that devices on the Wi-Fi may use
 	lan     bool         // direct access to the local network is switched on
+	lookups func()       // fetches the list of our own hostname lookups, if they happen in another process
 }
 
 func (e *engine) allowSets() allowed {
@@ -187,7 +205,7 @@ func (e *engine) allowSets() allowed {
 
 func cli(cmd string) {
 	switch cmd {
-	case "status", "groups", "settings", "log", "connections":
+	case "status", "groups", "settings", "log", "report", "connections":
 		call("GET", "/"+cmd, nil)
 	case "on":
 		call("POST", "/enable", nil)
@@ -209,9 +227,12 @@ func call(method, path string, body any) {
 	}
 	defer r.Body.Close()
 	x, _ := io.ReadAll(r.Body)
-	var l struct{ Activity, Engine string }
+	var l struct{ Activity, Engine, Text string }
 	if path == "/log" && json.Unmarshal(x, &l) == nil {
 		x = []byte(l.Activity + "\n" + l.Engine)
+	}
+	if path == "/report" && json.Unmarshal(x, &l) == nil {
+		x = []byte(l.Text)
 	}
 	fmt.Println(strings.TrimSpace(string(x)))
 	if r.StatusCode >= 400 {

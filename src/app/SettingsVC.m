@@ -1,6 +1,7 @@
 #import "Common.h"
 #import "qr.h"
 #import <UserNotifications/UserNotifications.h>
+#import <sys/utsname.h>
 
 // A sheet that slides up with a title, some content and a Done button.
 @interface Sheet : UIViewController
@@ -95,9 +96,10 @@ static NSDictionary *Row(NSString *kind, NSString *title, NSString *key, NSStrin
     @[ @"Clash API", a, api ? @"Switch proxies from a computer on the same Wi-Fi, with the web remote or any program that supports the Clash API. The selector is called PROXY." : @"Other devices can't control Bounce." ],
     @[ @"Local network", sh, [_s[@"share"] boolValue] ? @"Other devices can use this phone as an HTTP or SOCKS5 proxy. The user name is bounce." : @"Sharing lets other devices use this phone as a proxy. Printers, AirPlay and other local devices stay blocked unless you allow them." ],
     @[ @"DNS", d, fake ? @"Names are looked up by the proxy, so the DNS server is rarely needed. To use a filtering server such as AdGuard, turn that off. Either way, lookups go through the proxy. Only your proxy company's own address is looked up directly." : @"Names are looked up by this server, through the proxy. Only your proxy company's own address is looked up directly." ],
-    @[ @"Advanced", @[ Row(@"switch", @"Turn on after a restart", @"start_on", @"power", green, nil), Row(@"switch", @"Show exit IP and city", @"show_ip", @"mappin.and.ellipse", orange, nil), Row(@"switch", @"Show which app connects", @"apps", @"app.badge.fill", purple, nil), Row(@"text", @"Speed test address", @"test_url", @"speedometer", blue, @"https://"), Row(@"pick", @"Speed test timeout", @"test_ms", @"timer", blue, @[ @[ @"3 seconds", @3000 ], @[ @"5 seconds", @5000 ], @[ @"8 seconds", @8000 ], @[ @"15 seconds", @15000 ] ]),
+    @[ @"Advanced", @[ Row(@"switch", @"Turn on after a restart", @"start_on", @"power", green, nil), Row(@"switch", @"Look up IP and city", @"show_ip", @"mappin.and.ellipse", orange, nil), Row(@"switch", @"Show which app connects", @"apps", @"app.badge.fill", purple, nil), Row(@"text", @"Speed test address", @"test_url", @"speedometer", blue, @"https://"), Row(@"pick", @"Speed test timeout", @"test_ms", @"timer", blue, @[ @[ @"3 seconds", @3000 ], @[ @"5 seconds", @5000 ], @[ @"8 seconds", @8000 ], @[ @"15 seconds", @15000 ] ]),
                         Row(@"pick", @"Packet size (MTU)", @"mtu", @"shippingbox.fill", gray, @[ @[ @"1280", @1280 ], @[ @"1400", @1400 ], @[ @"1500", @1500 ], @[ @"4000", @4000 ], @[ @"9000", @9000 ] ]), Row(@"pick", @"Engine log", @"log_level", @"doc.text.fill", gray, @[ @[ @"Errors", @"error" ], @[ @"Warnings", @"warn" ], @[ @"Info", @"info" ], @[ @"Everything", @"debug" ] ]) ],
-       @"After a restart, protection starts once you jailbreak again. Info and Everything write the sites you visit to a log on this phone." ],
+       @"After a restart, protection starts once you jailbreak again. The IP on the Home screen comes from ip-api.com, asked through the proxy while protection is on and directly while it is off. Info and Everything write the sites you visit to a log on this phone." ],
+    @[ @"Help", @[ Row(@"formats", @"Proxy list formats", @"formats", @"list.bullet.rectangle", blue, nil), Row(@"report", @"Report a problem", @"report", @"ladybug.fill", pink, nil), Row(@"site", @"Bounce on GitHub", @"site", @"chevron.left.slash.chevron.right", gray, nil) ], @"A report has your settings and the end of the logs, without addresses, site names, proxies or passwords. You see it before you send it." ],
     @[ @"", @[ Row(@"reset", @"Reset all settings", @"reset", @"arrow.counterclockwise", 0xC23B3B, nil) ], [NSString stringWithFormat:@"Bounce %@\nEngine: %@, a modified build of sing-box used under the GPL v3.", NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"], [_all[@"core"] length] ? [_all[@"core"] stringByReplacingOccurrencesOfString:@"sing-box " withString:@""] : @"not started yet"] ],
   ];
 }
@@ -160,7 +162,7 @@ static NSDictionary *Row(NSString *kind, NSString *title, NSString *key, NSStrin
   if ([k isEqual:@"secret"]) s = @"••••••••";
   if ([k isEqual:@"blocked"]) { NSUInteger n = [s componentsSeparatedByString:@" "].count; s = [val length] ? [NSString stringWithFormat:@"%lu", (unsigned long)n] : @"None"; }
   if ([k isEqual:@"origins"] && ![val length]) s = @"None";
-  if (sw || [k isEqual:@"remote"] || [k isEqual:@"reset"]) s = @"";
+  if (sw || [@[ @"remote", @"reset", @"formats", @"report", @"site" ] containsObject:k]) s = @"";
   if (!v.window || !v.text.length || [v.text isEqual:s]) v.text = s; else [UIView transitionWithView:v duration:.25 options:UIViewAnimationOptionTransitionCrossDissolve animations:^{ v.text = s; } completion:nil];
 }
 
@@ -188,6 +190,9 @@ static NSDictionary *Row(NSString *kind, NSString *title, NSString *key, NSStrin
   else if ([kind isEqual:@"secret"]) [self secret];
   else if ([kind isEqual:@"remote"]) [self remote];
   else if ([kind isEqual:@"sites"]) [self sites];
+  else if ([kind isEqual:@"formats"]) { AddVC *a = [AddVC new]; a.done = ^(NSDictionary *j) { Toast(@"checkmark.circle.fill", [NSString stringWithFormat:@"Added %@ proxies", j[@"count"]], kMint); }; [TopVC() presentViewController:a animated:YES completion:nil]; }
+  else if ([kind isEqual:@"report"]) [self report];
+  else if ([kind isEqual:@"site"]) [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/jaycomma/bounce"] options:@{} completionHandler:nil];
   else if ([kind isEqual:@"number"]) [self edit:r[@"t"] key:k hint:@"9090" number:YES also:nil];
   else if ([kind isEqual:@"text"]) [self edit:r[@"t"] key:k hint:r[@"x"] number:NO also:nil];
   else if ([kind isEqual:@"reset"]) Confirm(@"Reset all settings?", @"Your lists, favorites and Clash secret stay.", @"Reset", YES, ^{ Call(@"POST", @"/reset", nil, ^(id j, NSString *e) { if (e) Alert(@"Couldn't reset", Cap(e)); else Toast(@"checkmark.circle.fill", @"Settings reset", kMint); [self load]; }); });
@@ -229,6 +234,20 @@ static NSDictionary *Row(NSString *kind, NSString *title, NSString *key, NSStrin
   s.title = @"Web remote";
   s.content = Stack(YES, 16, @[ Text(@"Scan this with another device on the same Wi-Fi, or paste the link in a browser on your computer. It works while protection is on. The link signs in by itself, so don't share it.", Round(15, UIFontWeightMedium), kDim), white, Text([[self addr] stringByAppendingString:@"/ui/"], Round(16, UIFontWeightSemibold), kText), c ]);
   [TopVC() presentViewController:s animated:YES completion:nil];
+}
+- (void)report {
+  Call(@"GET", @"/report", nil, ^(id j, NSString *e) {
+    struct utsname u; uname(&u);
+    UITextView *t = [UITextView new];
+    t.text = [NSString stringWithFormat:@"Bounce %@, %s, iOS %@\n%@", NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"], u.machine, UIDevice.currentDevice.systemVersion, e ?: j[@"text"]];
+    t.editable = NO; t.font = [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightRegular]; t.textColor = Hex(0xFFFFFF, .8); t.backgroundColor = kCard; t.layer.cornerRadius = 20; t.layer.cornerCurve = kCACornerCurveContinuous; t.textContainerInset = UIEdgeInsetsMake(14, 10, 14, 10); t.indicatorStyle = UIScrollViewIndicatorStyleWhite;
+    [t.heightAnchor constraintEqualToConstant:300].active = YES;
+    Press *c = [Press title:@"Copy and open GitHub" icon:@"doc.on.doc" tap:^{ UIPasteboard.generalPasteboard.string = t.text; Tick(); [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/jaycomma/bounce/issues/new"] options:@{} completionHandler:nil]; }]; [c.heightAnchor constraintEqualToConstant:54].active = YES;
+    Sheet *s = [Sheet new];
+    s.title = @"Report a problem";
+    s.content = Stack(YES, 14, @[ Text(@"Paste this into a new issue and add your jailbreak and what you tapped before it went wrong. Issues are public, so have a look at it first.", Round(15, UIFontWeightMedium), kDim), t, c ]);
+    [TopVC() presentViewController:s animated:YES completion:nil];
+  });
 }
 - (void)sites {
   UITextView *t = [UITextView new];

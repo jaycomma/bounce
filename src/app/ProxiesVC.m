@@ -27,7 +27,7 @@
 - (void)setHighlighted:(BOOL)h animated:(BOOL)a { [super setHighlighted:h animated:a]; Spring(h ? .2 : .45, 0, h ? 1 : .5, ^{ self->_box.transform = h ? CGAffineTransformMakeScale(.965, .965) : CGAffineTransformIdentity; }, nil); }
 @end
 
-@interface ProxiesVC () <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate, UIDocumentPickerDelegate, UIContextMenuInteractionDelegate>
+@interface ProxiesVC () <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate, UIContextMenuInteractionDelegate>
 @end
 @implementation ProxiesVC {
   UITableView *_t; UIScrollView *_chips; UIStackView *_chipRow; UITextField *_q; Segments *_seg; Press *_speed; UIButton *_menu; UILabel *_title, *_empty;
@@ -41,7 +41,9 @@
   _speed = [Press title:@"Speed" icon:@"speedometer" tap:nil]; _speed.label.font = Round(15, UIFontWeightSemibold); _speed.layer.cornerRadius = 19; [_speed.heightAnchor constraintEqualToConstant:38].active = YES;
   _menu = [UIButton buttonWithType:UIButtonTypeCustom]; _menu.showsMenuAsPrimaryAction = YES; _menu.accessibilityLabel = @"Speed test and sorting"; Pin(_menu, _speed, UIEdgeInsetsZero);
   Press *rnd = [Press title:nil icon:@"shuffle" tap:^{ [w go:@"/random" body:nil]; }]; rnd.primary = YES; rnd.layer.cornerRadius = 19; rnd.accessibilityLabel = @"Random proxy"; rnd.icon.image = Sym(@"shuffle", 15, UIImageSymbolWeightBold); [rnd.heightAnchor constraintEqualToConstant:38].active = YES; [rnd.widthAnchor constraintEqualToConstant:54].active = YES;
-  UIStackView *head = Stack(NO, 10, @[ _title, [UIView new], rnd, _speed ]);
+  rnd.kick = KickSpin;
+  Press *plus = [Press title:nil icon:@"plus" tap:^{ [w add]; }]; plus.layer.cornerRadius = 19; plus.accessibilityLabel = @"Add a proxy list"; plus.icon.image = Sym(@"plus", 16, UIImageSymbolWeightBold); [plus.heightAnchor constraintEqualToConstant:38].active = YES; [plus.widthAnchor constraintEqualToConstant:46].active = YES;
+  UIStackView *head = Stack(NO, 8, @[ _title, [UIView new], plus, _speed, rnd ]);
   _chips = [UIScrollView new]; _chips.showsHorizontalScrollIndicator = NO; _chips.clipsToBounds = NO; _chipRow = Stack(NO, 8, @[]);
   Pin(_chipRow, _chips, UIEdgeInsetsZero); [_chipRow.heightAnchor constraintEqualToAnchor:_chips.heightAnchor].active = YES; [_chips.heightAnchor constraintEqualToConstant:44].active = YES;
   _q = [UITextField new]; _q.font = Round(16, UIFontWeightMedium); _q.textColor = kText; _q.tintColor = kMint; _q.keyboardAppearance = UIKeyboardAppearanceDark; _q.returnKeyType = UIReturnKeyDone; _q.autocorrectionType = UITextAutocorrectionTypeNo; _q.clearButtonMode = UITextFieldViewModeWhileEditing; _q.delegate = self;
@@ -87,7 +89,8 @@
     [p addInteraction:[[UIContextMenuInteraction alloc] initWithDelegate:self]];
     [_chipRow addArrangedSubview:p];
   }
-  Press *add = [Press title:_groups.count ? nil : @"Add proxies" icon:@"plus" tap:^{ [w add]; }]; add.layer.cornerRadius = 20; add.accessibilityLabel = @"Add a proxy list"; [add.heightAnchor constraintEqualToConstant:40].active = YES;
+  if (_groups.count) return;
+  Press *add = [Press title:@"Add proxies" icon:@"plus" tap:^{ [w add]; }]; add.layer.cornerRadius = 20; add.primary = YES; [add.heightAnchor constraintEqualToConstant:40].active = YES;
   [_chipRow addArrangedSubview:add];
 }
 - (void)use:(NSDictionary *)g {
@@ -112,23 +115,13 @@
   return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *s) { return [UIMenu menuWithTitle:@"" children:[g[@"link"] boolValue] ? @[ r, u, d ] : @[ r, d ]]; }];
 }
 - (void)add {
-  UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Add proxies" message:@"host:port, host:port:user:pass, user:pass@host:port, http://, socks5:// and sing-box JSON all work." preferredStyle:UIAlertControllerStyleActionSheet];
-  [a addAction:[UIAlertAction actionWithTitle:@"Choose a file" style:UIAlertActionStyleDefault handler:^(id z) { UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[ UTTypeItem ] asCopy:YES]; p.delegate = self; [TopVC() presentViewController:p animated:YES completion:nil]; }]];
-  [a addAction:[UIAlertAction actionWithTitle:@"Add from a link" style:UIAlertActionStyleDefault handler:^(id z) { Ask(@"Link to a proxy list", nil, @"", @"https://", @"Next", UIKeyboardTypeURL, ^(NSString *u) { [self import:@{@"url" : u} name:[NSURL URLWithString:u].host ?: @""]; }); }]];
-  [a addAction:[UIAlertAction actionWithTitle:@"Paste from clipboard" style:UIAlertActionStyleDefault handler:^(id z) { NSString *s = UIPasteboard.generalPasteboard.string; if (!s.length) { Toast(@"doc.on.clipboard", @"The clipboard is empty", kAmber); return; } [self import:@{@"data" : s} name:@""]; }]];
-  [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+  AddVC *a = [AddVC new];
+  a.done = ^(NSDictionary *j) {
+    int skipped = [j[@"skipped"] intValue];
+    Toast(@"checkmark.circle.fill", [NSString stringWithFormat:@"Added %@ %@%@", j[@"count"], [j[@"count"] intValue] == 1 ? @"proxy" : @"proxies", skipped ? [NSString stringWithFormat:@", skipped %d", skipped] : @""], kMint);
+    [self loadGroups]; [self load];
+  };
   [TopVC() presentViewController:a animated:YES completion:nil];
-}
-- (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)u {
-  NSString *s = [NSString stringWithContentsOfURL:u.firstObject encoding:NSUTF8StringEncoding error:nil];
-  if (!s) { Alert(@"Couldn't read that file", @"It needs to be a text or JSON file."); return; }
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, .5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self import:@{@"data" : s} name:u.firstObject.lastPathComponent.stringByDeletingPathExtension]; });
-}
-- (void)import:(NSDictionary *)what name:(NSString *)name {
-  Ask(@"Name this list", nil, name, @"Name", @"Add", UIKeyboardTypeDefault, ^(NSString *n) {
-    NSMutableDictionary *m = [what mutableCopy]; m[@"name"] = n;
-    Call(@"POST", @"/groups", m, ^(id j, NSString *e) { if (e) Alert(@"Couldn't add this list", Cap(e)); else Toast(@"checkmark.circle.fill", [NSString stringWithFormat:@"Added %@ proxies", j[@"count"]], kMint); [self loadGroups]; [self load]; });
-  });
 }
 
 #pragma mark Proxies
@@ -170,7 +163,7 @@
   if (_q.text.length) a = [a filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF CONTAINS[cd] %@", _q.text]];
   if (_bySpeed) { NSDictionary *d = _d[@"delays"]; long (^rank)(NSString *) = ^long(NSString *t) { int ms = [d[t] intValue]; return ms > 0 ? ms : ms < 0 ? 2000000 : 1000000; }; a = [a sortedArrayWithOptions:NSSortStable usingComparator:^NSComparisonResult(NSString *x, NSString *y) { return [@(rank(x)) compare:@(rank(y))]; }]; }
   _rows = a;
-  _empty.text = a.count || !_d ? @"" : ![_d[@"tags"] count] ? @"Tap + to add your proxies from a file, a link or the clipboard." : k == 1 ? @"Tap a star to keep a proxy here. Settings can limit Random and the volume shortcut to favorites." : @"Nothing found.";
+  _empty.text = a.count || !_d ? @"" : ![_d[@"tags"] count] ? @"Add your proxies from a file, a link or the clipboard. The sheet shows which formats work." : k == 1 ? @"Tap a star to keep a proxy here. Settings can limit Random and the volume shortcut to favorites." : @"Nothing found.";
   [_t reloadData];
 }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return _rows.count; }

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	mrand "math/rand/v2"
 	"net"
 	"net/http"
 	"net/url"
@@ -67,7 +68,8 @@ type engine struct {
 	pfSum  string // fingerprint of the rules we loaded and verified
 	ports  []int
 
-	switched time.Time // last switch, for the timed one
+	direct   []context.CancelFunc // lookups of the real address that may still be running
+	switched time.Time            // last switch, for the timed one
 	stepping sync.Mutex
 	coreVer  string
 	testGen  atomic.Int64
@@ -187,6 +189,15 @@ func primaryIface() string {
 	return "en0"
 }
 
+// lookups remembers the local port of each hostname lookup, so the leak check can
+// tell these connections from anything else that goes to the same server.
+var lookups sync.Map // "server:local port" -> time
+
+func ownLookup(dst string, sport int) bool {
+	t, ok := lookups.Load(fmt.Sprintf("%s:%d", dst, sport))
+	return ok && time.Since(t.(time.Time)) < 90*time.Second
+}
+
 // resolve looks up only the proxy company's hostname, over DNS-over-HTTPS, with
 // the firewall opened to that one resolver for the length of the lookup.
 func resolve(host, first string) ([]string, error) {
@@ -202,7 +213,16 @@ func resolve(host, first string) ([]string, error) {
 		pfctl("", "-t", "boot", "-T", "add", r.ip)
 		d := physDialer()
 		tr := &http.Transport{TLSClientConfig: tlsConf(), DisableKeepAlives: true, DialContext: func(ctx context.Context, n, _ string) (net.Conn, error) {
-			return d.DialContext(ctx, "tcp4", r.ip+":443")
+			for try := 0; ; try++ {
+				port := 50000 + mrand.IntN(15000)
+				d.LocalAddr = &net.TCPAddr{Port: port}
+				lookups.Store(fmt.Sprintf("%s:%d", r.ip, port), time.Now())
+				c, err := d.DialContext(ctx, "tcp4", r.ip+":443")
+				if errors.Is(err, syscall.EADDRINUSE) && try < 5 {
+					continue
+				}
+				return c, err
+			}
 		}}
 		path := "/dns-query"
 		if r.name == "dns.google" {
@@ -373,6 +393,10 @@ func (e *engine) up(was bool) error {
 		return err
 	}
 	e.set("starting", "")
+	for _, stop := range e.direct {
+		stop()
+	}
+	e.direct = nil
 	e.exitIP, e.city, e.warn = "", "", ""
 	hosts, ports := e.endpoints(g)
 	known := func() []string {
@@ -542,6 +566,7 @@ func (e *engine) disable() {
 	defer e.mu.Unlock()
 	e.st.Enabled = false
 	e.save()
+	e.live.Store("stopping")
 	dnsClear()
 	e.stopChild()
 	e.pfDown()
@@ -607,9 +632,13 @@ func (e *engine) probeTransport() *http.Transport {
 	return &http.Transport{TLSClientConfig: tlsConf(), Proxy: http.ProxyURL(pu), DisableKeepAlives: true}
 }
 
-func (e *engine) probeIP() (ip, city string, err error) {
-	c := http.Client{Timeout: 9 * time.Second, Transport: e.probeTransport()}
-	if r, er := c.Get("http://ip-api.com/json/?fields=query,city,regionName,countryCode"); er == nil {
+func probeIP(ctx context.Context, tr *http.Transport) (ip, city string, err error) {
+	c := http.Client{Timeout: 9 * time.Second, Transport: tr}
+	get := func(u string) (*http.Response, error) {
+		r, _ := http.NewRequestWithContext(ctx, "GET", u, nil)
+		return c.Do(r)
+	}
+	if r, er := get("http://ip-api.com/json/?fields=query,city,regionName,countryCode"); er == nil {
 		var v struct{ Query, City, RegionName, CountryCode string }
 		json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&v)
 		r.Body.Close()
@@ -618,7 +647,7 @@ func (e *engine) probeIP() (ip, city string, err error) {
 		}
 	}
 	for _, u := range []string{"https://api.ipify.org", "https://checkip.amazonaws.com"} {
-		r, er := c.Get(u)
+		r, er := get(u)
 		if er != nil {
 			err = er
 			continue

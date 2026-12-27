@@ -18,11 +18,14 @@ UIStackView *Stack(BOOL vertical, CGFloat spacing, NSArray *views);
 void Pin(UIView *v, UIView *to, UIEdgeInsets i);
 void Spring(NSTimeInterval d, NSTimeInterval delay, CGFloat damping, void (^a)(void), void (^done)(void));
 void Toast(NSString *icon, NSString *text, UIColor *c);
+void Slide(UILabel *l, NSString *s, NSInteger dir); // new text comes in from the right (1), the left (-1) or fades in (0)
 
 @interface Card : UIView // translucent panel with a hairline edge
 - (instancetype)initWith:(UIView *)content pad:(UIEdgeInsets)p;
 @end
+typedef NS_ENUM(NSInteger, Kick) { KickNone, KickLeft, KickRight, KickSpin };
 @interface Press : UIControl // button that gives under the finger
+@property(nonatomic) Kick kick; // what its icon does on a tap
 @property(nonatomic, readonly) UILabel *label;
 @property(nonatomic, readonly) UIImageView *icon;
 @property(nonatomic) BOOL primary; // gradient fill
@@ -32,6 +35,7 @@ void Toast(NSString *icon, NSString *text, UIColor *c);
 @interface FadeBox : UIView // scrolling content fades out under the header
 - (instancetype)initWith:(UIView *)v;
 @property(nonatomic) CGFloat top; // height of the fade
+@property(nonatomic) CGFloat low; // where the fade at the bottom starts
 @end
 @interface Segments : UIControl // tabs with a sliding pill
 @property(nonatomic) NSInteger index;
@@ -40,15 +44,18 @@ void Toast(NSString *icon, NSString *text, UIColor *c);
 @interface Roll : UIView // text whose characters roll over when they change
 @property(nonatomic) UIFont *font;
 @property(nonatomic, copy) NSString *text;
+@property(nonatomic) BOOL centered;
 @end
 @interface Spark : UIView // live graph
 - (void)push:(double)down up:(double)up;
 - (void)clear;
 @end
 typedef NS_ENUM(NSInteger, OrbState) { OrbOff, OrbBusy, OrbOn, OrbBad };
+typedef NS_ENUM(NSInteger, OrbHop) { HopUp, HopNext, HopPrevious, HopSpin };
 @interface Orb : UIControl // the power button with the cricket in it
 @property(nonatomic) OrbState mode;
-- (void)hop;
+- (void)hop:(OrbHop)k;
+- (void)burst;
 @end
 @interface Aurora : UIView // slow moving light behind everything
 - (void)tint:(UIColor *)a and:(UIColor *)b;

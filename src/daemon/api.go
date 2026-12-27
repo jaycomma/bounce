@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -123,20 +124,36 @@ func serve() {
 		}
 		return out, nil
 	})
-	get("POST /groups", func(r *http.Request) (any, error) {
-		m := body(r)
+	read := func(m map[string]string) ([]proxy, []int, error) { // {"data": text} or {"url": link}, and "type"
 		if m["url"] != "" {
 			d, err := e.fetch(m["url"])
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			m["data"] = d
 		}
-		ps, err := parseProxies(m["data"])
+		return parseProxies(m["data"], m["type"])
+	}
+	get("POST /parse", func(r *http.Request) (any, error) { // what would be added
+		ps, bad, err := read(body(r))
+		if err != nil && len(bad) == 0 {
+			return nil, err
+		}
+		socks := 0
+		for _, p := range ps {
+			if p.Type == "socks" {
+				socks++
+			}
+		}
+		return map[string]any{"count": len(ps), "socks": socks, "skipped": len(bad), "lines": append([]int{}, bad[:min(3, len(bad))]...)}, nil
+	})
+	get("POST /groups", func(r *http.Request) (any, error) {
+		m := body(r)
+		ps, bad, err := read(m)
 		if err != nil {
 			return nil, err
 		}
-		g := &group{ID: randHex(4), Name: strings.TrimSpace(m["name"]), URL: m["url"], Proxies: ps}
+		g := &group{ID: randHex(4), Name: strings.TrimSpace(m["name"]), URL: m["url"], Kind: m["type"], Proxies: ps}
 		if g.Name == "" {
 			g.Name = fmt.Sprintf("List of %d", len(ps))
 		}
@@ -151,7 +168,7 @@ func serve() {
 			e.save()
 		}
 		e.note("Added list %s (%d)", g.Name, len(ps))
-		return map[string]any{"id": g.ID, "name": g.Name, "count": len(ps)}, nil
+		return map[string]any{"id": g.ID, "name": g.Name, "count": len(ps), "skipped": len(bad)}, nil
 	})
 	act("POST /group", func(r *http.Request) error {
 		id := body(r)["id"]
@@ -190,7 +207,7 @@ func serve() {
 			if err != nil {
 				return nil, err
 			}
-			if n.Proxies, err = parseProxies(d); err != nil {
+			if n.Proxies, _, err = parseProxies(d, g.Kind); err != nil {
 				return nil, err
 			}
 		}
@@ -283,6 +300,17 @@ func serve() {
 		return map[string]string{"ip": ip, "city": city}, err
 	})
 
+	get("POST /realip", func(*http.Request) (any, error) {
+		ip, city, err := e.realIP()
+		return map[string]string{"ip": ip, "city": city}, err
+	})
+	get("GET /lookups", func(*http.Request) (any, error) {
+		m := map[string]any{}
+		lookups.Range(func(k, t any) bool { m[k.(string)] = t; return true })
+		return m, nil
+	})
+	get("GET /report", func(*http.Request) (any, error) { return map[string]string{"text": e.report()}, nil })
+
 	// what is going on
 	get("GET /connections", func(*http.Request) (any, error) { return e.connections() })
 	get("DELETE /connections", func(r *http.Request) (any, error) {
@@ -346,7 +374,7 @@ func (e *engine) statusFunc() func() map[string]any {
 		defer e.mu.Unlock()
 		e.syncSelected()
 		m := map[string]any{"enabled": e.st.Enabled, "phase": e.phase, "error": e.errMsg, "warning": e.warn, "exit_ip": e.exitIP, "city": e.city,
-			"group": e.st.Group, "group_name": "", "proxy": "", "count": 0, "uptime": 0, "lan": lanAddr(), "show_ip": e.st.Set.ShowIP, "fav": false}
+			"group": e.st.Group, "group_name": "", "proxy": "", "count": 0, "uptime": 0, "lan": lanAddr(), "local": cmpOr(lanAddr(), primaryAddr()), "show_ip": e.st.Set.ShowIP, "fav": false}
 		if g, sel, err := e.current(); err == nil {
 			m["group_name"], m["proxy"], m["count"] = g.Name, sel, len(g.Proxies)
 			m["fav"] = slices.Contains(e.st.Favs[g.ID], sel)
@@ -370,7 +398,7 @@ func (e *engine) lookIP() (string, string, error) {
 	if !show {
 		return "", "", errors.New("exit IP lookup is turned off in Settings")
 	}
-	ip, city, err := e.probeIP()
+	ip, city, err := probeIP(context.Background(), e.probeTransport())
 	if err != nil {
 		return "", "", errors.New("this proxy did not answer")
 	}
@@ -378,6 +406,32 @@ func (e *engine) lookIP() (string, string, error) {
 	e.exitIP, e.city = ip, city
 	e.mu.Unlock()
 	return ip, city, nil
+}
+
+// realIP asks the same site directly. Only while protection is off: turning it
+// on cancels a request that is still running.
+func (e *engine) realIP() (string, string, error) {
+	e.mu.Lock()
+	if e.phase != "off" || e.st.Enabled || !e.st.Set.ShowIP {
+		e.mu.Unlock()
+		return "", "", errors.New("only available while protection is off")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	e.direct = append(e.direct, cancel)
+	e.mu.Unlock()
+	defer cancel()
+	ip, city, err := probeIP(ctx, &http.Transport{TLSClientConfig: tlsConf(), DisableKeepAlives: true})
+	if err != nil {
+		return "", "", errors.New("could not find out the address")
+	}
+	return ip, city, nil
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }
 
 func (e *engine) connections() (any, error) {
