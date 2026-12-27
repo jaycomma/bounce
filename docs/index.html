@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bounce: system-wide proxy jailbreak tweak for iOS 14</title>
+<meta name="description" content="Jailbreak tweak that sends a whole iOS 14 iPhone through an HTTP or SOCKS5 proxy, with a kill switch and proxy switcher. Built on sing-box. Free and open source.">
+<link rel="canonical" href="https://jaycomma.github.io/bounce/">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#06100e">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jaycomma.github.io/bounce/">
+<meta property="og:title" content="Bounce: system-wide proxy jailbreak tweak for iOS 14">
+<meta property="og:description" content="Sends a whole jailbroken iOS 14 iPhone through an HTTP or SOCKS5 proxy, with a kill switch. Built on sing-box.">
+<meta property="og:image" content="https://jaycomma.github.io/bounce/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Bounce Proxy Switcher",
+  "alternateName": "Bounce",
+  "description": "Jailbreak tweak for iOS 14 that sends the whole phone through an HTTP or SOCKS5 proxy.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "iOS 14 (jailbroken, rootful)",
+  "url": "https://jaycomma.github.io/bounce/",
+  "downloadUrl": "https://github.com/jaycomma/bounce/releases/latest",
+  "image": "https://jaycomma.github.io/bounce/card.png",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "author": { "@type": "Person", "name": "bouncetweak", "url": "https://github.com/jaycomma" },
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<style>
+:root {
+  --bg: #06100e;
+  --panel: #0c1a17;
+  --line: #1c302b;
+  --text: #e6f1ec;
+  --soft: #a3b9b0;
+  --mint: #45e6a0;
+  --sans: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 17px/1.6 var(--sans);
+}
+.page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
+}
+a { color: var(--mint); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; border-radius: 4px; }
+p, ul, ol { margin: 0 0 16px; }
+ul, ol { padding-left: 22px; }
+li { margin-bottom: 6px; }
+li::marker { color: var(--soft); }
+code { font: .88em var(--mono); color: #bfeedb; }
+pre {
+  margin: 0 0 16px;
+  padding: 16px 18px;
+  overflow-x: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  line-height: 1.55;
+}
+pre code { color: var(--text); font-size: 14px; }
+img { display: block; max-width: 100%; height: auto; }
+
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  column-gap: 64px;
+  align-items: center;
+  padding: 72px 0 64px;
+}
+h1 { margin: 0 0 14px; font-size: 60px; line-height: 1; letter-spacing: -.02em; }
+.lead { max-width: 30em; font-size: 21px; line-height: 1.5; }
+.tested { max-width: 34em; margin: 0; color: var(--soft); font-size: 15px; }
+.get { display: flex; flex-wrap: wrap; align-items: center; margin: 28px 0 18px; }
+.button {
+  display: inline-block;
+  margin: 0 22px 10px 0;
+  padding: 12px 22px;
+  border-radius: 14px;
+  background: var(--mint);
+  color: #04251a;
+  font-weight: 700;
+  text-decoration: none;
+}
+.button:hover { background: #6cf0b8; }
+.get a:not(.button) { margin-bottom: 10px; }
+.top img { width: 290px; border-radius: 20px; border: 1px solid var(--line); }
+
+section {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  column-gap: 48px;
+  padding: 36px 0 24px;
+  border-top: 1px solid var(--line);
+}
+h2 { margin: 0 0 14px; font-size: 21px; line-height: 1.35; }
+h3 { margin: 22px 0 4px; font-size: 17px; }
+h3:first-child { margin-top: 0; }
+.body { max-width: 660px; }
+.body > :last-child { margin-bottom: 12px; }
+
+.screens {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 24px;
+  margin: 0;
+  padding: 0 0 56px;
+  list-style: none;
+}
+.screens li { margin: 0; color: var(--soft); font-size: 15px; }
+.screens img { width: 100%; margin-bottom: 12px; border-radius: 9% / 4.15%; border: 1px solid var(--line); }
+
+footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--soft); font-size: 15px; }
+footer p { max-width: 44em; margin-bottom: 8px; }
+
+@media (max-width: 760px) {
+  .top { grid-template-columns: minmax(0, 1fr); padding: 44px 0 40px; }
+  .top picture { margin-top: 36px; }
+  .top img { margin: 0 auto; }
+  h1 { font-size: 48px; }
+  .lead { font-size: 19px; }
+  section { grid-template-columns: minmax(0, 1fr); padding: 28px 0 16px; }
+  .screens {
+    grid-template-columns: repeat(3, 230px);
+    margin: 0 -20px;
+    padding: 0 20px 40px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="top">
+  <div>
+    <h1>Bounce</h1>
+    <p class="lead">Jailbreak tweak for iOS 14 that sends the whole phone through an HTTP or SOCKS5 proxy. Basically sing-box for phones that can't run sing-box.</p>
+    <div class="get">
+      <a class="button" href="https://github.com/jaycomma/bounce/releases/latest">Download the .deb</a>
+      <a href="https://github.com/jaycomma/bounce">Source on GitHub</a>
+    </div>
+    <p class="tested">Free, GPLv3. Tested on an iPhone XR with iOS 14.7.1 and unc0ver.</p>
+  </div>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="cricket-still.webp">
+    <img src="cricket.webp" width="270" height="331" alt="Tapping the cricket turns Bounce on, the proxy changes, then it's turned off again">
+  </picture>
+</header>
+
+<main>
+<ul class="screens">
+  <li><img src="home.webp" width="620" height="1342" loading="lazy" alt="Bounce home screen with the current IP, proxy and speed">On, with the IP that websites see</li>
+  <li><img src="proxies.webp" width="620" height="1342" loading="lazy" alt="List of proxies with their response times">Your lists, with speed tests</li>
+  <li><img src="add.webp" width="620" height="1342" loading="lazy" alt="Add proxies screen showing the accepted formats">Adding a list</li>
+</ul>
+
+<section>
+  <h2>Why</h2>
+  <div class="body">
+    <p>The sing-box app needs iOS 15 and my XR is stuck on 14.7.1. The manual proxy in Wi-Fi settings is HTTP only, and apps are free to ignore it.</p>
+    <p>Bounce runs a patched sing-box core as root and sends all TCP through a tun interface. The firewall drops anything that tries to go around it, so if a proxy dies, traffic stops instead of going out from your own IP.</p>
+  </div>
+</section>
+
+<section>
+  <h2>What it does</h2>
+  <div class="body">
+    <ul>
+      <li>Next, previous, random, or fastest of 10</li>
+      <li>Switches on a timer, or when the current proxy dies</li>
+      <li>Double-press volume up for a random proxy, also from the lock screen</li>
+      <li>Clash API and a web UI (off by default)</li>
+      <li>Shares the proxy with other devices on your Wi-Fi, with a password</li>
+      <li>Leak check that captures outgoing packets for 12 seconds and lists where they went</li>
+      <li>DNS server choice, blocklist, connections per app, speed tests</li>
+      <li><code>bounce://</code> links for Shortcuts, and a command line tool</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Install</h2>
+  <div class="body">
+    <p>You need iOS 14 and a rootful jailbreak such as unc0ver. Rootless isn't supported.</p>
+    <ol>
+      <li>Get the <code>.deb</code> from <a href="https://github.com/jaycomma/bounce/releases/latest">releases</a>.</li>
+      <li>Install it with Filza, or <code>dpkg -i</code> as root.</li>
+      <li>Open Bounce, add a proxy list, tap the cricket.</li>
+    </ol>
+    <p>It doesn't come with proxies. You bring your own.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Proxy formats</h2>
+  <div class="body">
+    <p>One per line, and you can mix them:</p>
+<pre><code>host:port
+host:port:user:pass
+user:pass@host:port
+user:pass:host:port
+host:port@user:pass
+http://user:pass@host:port
+https://user:pass@host:port
+socks5://user:pass@host:port
+socks5://host:port:user:pass
+socks5://host:port#name
+# comment</code></pre>
+    <p>sing-box JSON works too.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Known issues</h2>
+  <div class="body">
+    <ul>
+      <li>No UDP. Browsers fall back to TCP, but calls and some games break.</li>
+      <li>After a reboot nothing is protected until you re-jailbreak.</li>
+      <li>No Personal Hotspot. LAN access is blocked unless you turn it on.</li>
+      <li>Not tested: cellular, IPv6, turning on by itself after a reboot.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Questions</h2>
+  <div class="body">
+    <h3>Does it work on other iOS 14 versions?</h3>
+    <p>It should, but I've only tested it on the one phone. If it crashes, <a href="https://github.com/jaycomma/bounce/issues/new">open an issue</a> with your model, iOS version, jailbreak and the text from Settings &gt; Report a problem.</p>
+    <h3>What about iOS 15 and up?</h3>
+    <p>Use the sing-box app. It doesn't need a jailbreak.</p>
+    <h3>Does it need a VPN profile?</h3>
+    <p>No. It runs as a root service, so there's nothing to add under VPN in Settings.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p><a href="https://github.com/jaycomma/bounce">github.com/jaycomma/bounce</a></p>
+  <p>The core is a modified <a href="https://github.com/SagerNet/sing-box">sing-box</a>. This project isn't made or endorsed by the sing-box project. IPs in the screenshots are fake.</p>
+</footer>
+
+</div>
+</body>
+</html>
