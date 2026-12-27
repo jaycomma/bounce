@@ -1,122 +1,97 @@
-# 🦗 Bounce Proxy Switcher
+# Bounce Proxy Switcher
 
-**A system-wide proxy switcher for iOS 14, in the spirit of sing-box. Tap the cricket and your whole phone hops to a new IP.**
+System-wide HTTP/SOCKS5 proxy switcher for jailbroken iOS 14. Basically sing-box for phones that can't run sing-box.
 
-I made Bounce because iOS 14 never got a good one. sing-box and apps like it want iOS 15 or newer, and my old iPhone XR is
-staying on 14.7.1. So here it is: every app goes through your own HTTP or SOCKS5 proxies, and a kill switch blocks
-anything that tries to sneak around them.
+The sing-box app needs iOS 15 and my XR is stuck on 14.7.1, so I wrote this. It runs a patched sing-box core as root, sends all TCP through a tun interface, and uses pf to drop anything that tries to go around it.
 
-Don't like the IP you landed on? Press volume up twice. New one. You don't even have to unlock the phone.
+<p align="center"><img src="cricket.gif" width="270" alt="Turning Bounce on, switching proxy, turning it off"></p>
 
-<p align="center"><img src="cricket.gif" width="300" alt="The cricket sleeps, wakes up, connects, hops to the next proxy, then backflips and goes back to sleep"></p>
+![Home, Proxies and Add proxies screens](screenshot.png)
 
-![The Home, Proxies and Add proxies screens](screenshot.png)
+(IPs in the screenshots are fake.)
 
-*The addresses in these pictures are made up.*
+## Compatibility
 
-## Will it work on my phone?
+Tested on one phone: iPhone XR, iOS 14.7.1, unc0ver. It should install on any iOS 14 with a rootful jailbreak. Rootless isn't supported.
 
-**Built and tested on an iPhone XR with iOS 14.7.1 and unc0ver.** That's the only phone it has met so far. It installs on any
-iOS 14 version with a rootful jailbreak, so other phones have a fair shot. Rootless jailbreaks won't work.
-
-**Did it crash on another iOS 14 version? [Open an issue](https://github.com/jaycomma/bounce/issues/new) and tell me.** Include:
-
-- your iPhone model, exact iOS version and jailbreak
-- what you tapped right before it went wrong
-- the text from Settings > Report a problem. It leaves out addresses, site names, proxies and passwords. If the app won't open, run `bounce report` as root instead
-
-Issues are public, so read the report before you post it.
-If it works on your phone, I'd love to hear that too.
-
-## What it does
-
-- **Switching:** random, next, previous, the fastest of 10, a search list, favorites, on a timer, or automatically when a proxy stops answering
-- **Volume buttons:** press volume up exactly twice for a random proxy, from any app or with the phone locked
-- **Lists:** paste them, or add them from a file or a link. Bounce shows how many proxies it found, and which lines it can't read, before you add anything
-- **Clash API:** control it from a computer with any Clash dashboard or the built-in web remote (off until you turn it on)
-- **Sharing:** other devices on the Wi-Fi can use the phone as a password-protected proxy
-- **Leak check:** records every packet leaving the phone for 12 seconds and says where it went
-- **The cricket:** asleep when you're off, awake when you're protected, and it hops whenever your IP does
-- **More:** DNS choice, blocked sites, live connections by app, speed tests, traffic graph
+If it crashes on another iOS 14 version, [open an issue](https://github.com/jaycomma/bounce/issues/new) with your model, iOS version, jailbreak and the text from Settings > Report a problem (or `bounce report` as root). The report strips IPs, hostnames and logins, but skim it before you post it.
 
 ## Install
 
-You bring the proxies, Bounce does the hopping.
+Get the `.deb` from [releases](https://github.com/jaycomma/bounce/releases/latest) and install it with Filza or `dpkg -i`. Open the app, add a proxy list, tap the cricket.
 
-1. Download the `.deb` from the [releases page](https://github.com/jaycomma/bounce/releases/latest) and install it with Filza, or `dpkg -i` as root.
-2. Open Bounce, add a proxy list, and tap the cricket.
+To uninstall, turn it off and remove the package. Your lists stay in `/var/root/Library/Bounce`. If you ever end up with no network, `bounce pf-off` as root removes the firewall rules.
 
-To undo everything, turn protection off and remove the package. Your lists stay in `/var/root/Library/Bounce` until you delete that folder. If the phone ever stays offline, run `bounce pf-off` as root.
+## Features
 
-## Proxy list formats
+- Next, previous, random, or fastest of 10
+- Switch on a timer, or when the current proxy dies
+- Double-press volume up for a random proxy, also from the lock screen
+- Clash API and a web UI (off by default)
+- Share the proxy with other devices on your Wi-Fi, with a password
+- Leak check: captures outgoing packets for 12 seconds and lists where they went
+- DNS server choice, blocklist, connections per app, speed tests
 
-One proxy per line. You can mix formats in one list.
+## Proxy formats
 
-| Line | Meaning |
-| --- | --- |
-| `host:port` | no login |
-| `host:port:user:pass` | with login |
-| `user:pass@host:port` | with login |
-| `user:pass:host:port` | with login |
-| `host:port@user:pass` | with login |
-| `http://user:pass@host:port` | HTTP |
-| `https://user:pass@host:port` | HTTP over TLS |
-| `socks5://user:pass@host:port` | SOCKS5 |
-| `socks5://host:port:user:pass` | SOCKS5 |
-| `socks5://host:port#Home` | shows up as "Home" |
-| `# anything` | a comment, skipped |
-
-- Lines without a type count as HTTP or SOCKS5, whichever you pick when you add the list.
-- Commas or spaces instead of colons work too.
-- A sing-box JSON file with `http` and `socks` outbounds works as well.
+One per line, and you can mix them:
 
 ```
-proxy.example.com:8080:myuser:mypassword
-socks5://myuser:mypassword@203.0.113.10:1080#Amsterdam
+host:port
+host:port:user:pass
+user:pass@host:port
+user:pass:host:port
+host:port@user:pass
+http://user:pass@host:port
+https://user:pass@host:port
+socks5://user:pass@host:port
+socks5://host:port:user:pass
+socks5://host:port#name
+# comment
 ```
 
-## Limits
+Lines without a scheme are HTTP or SOCKS5, you pick which when importing. Commas or spaces instead of colons work too, and so does sing-box JSON.
 
-- After a restart nothing is protected until you jailbreak again.
-- No UDP while it is on. Web pages fall back to TCP, but calls and some games won't work.
-- No access to other devices on the Wi-Fi unless you allow it, and no Personal Hotspot.
-- Not tested yet: cellular data, IPv6 networks, and the "Turn on after a restart" setting.
+## Known issues
 
-## How leaks are prevented
+- No UDP. Browsers fall back to TCP, but calls and some games break.
+- After a reboot nothing is protected until you re-jailbreak.
+- No Personal Hotspot. LAN access is blocked unless you turn it on.
+- Not tested: cellular, IPv6, turning on by itself after a reboot.
 
-1. `pf` drops everything by default. Only the proxy servers, DHCP, and the services you allow (SSH, Clash API, shared proxy) get through.
-2. The kernel setting `net.link.generic.system.enable_netagent` is kept at 0. Otherwise apps using Network.framework run on a
-   user-space stack (Skywalk) that `pf` never sees, and an app that asks for Wi-Fi gets out directly. This was measured.
-3. Connections opened before the service started stay on that stack, so the first "on" after a jailbreak restarts Wi-Fi once.
-4. The order is firewall, tunnel, DNS. If the engine or the service stops, the firewall stays up.
-5. The engine has no direct route out. Names are looked up at the proxy, or by your DNS server through the proxy.
-6. While protection is on, the only direct lookup is your proxy company's own hostname, over encrypted DNS, when a list is turned on or the
-   engine restarts. The leak check counts it separately, by the exact connection.
+## How it works
 
-The IP and city on the Home screen come from ip-api.com. Bounce asks through the proxy while protection is on, and directly while it is off,
-so you can compare the two. You can turn this off in Settings under "Look up IP and city".
+- pf drops everything except the proxy servers, DHCP and whatever you enable (SSH, Clash API, sharing).
+- pf alone isn't enough. Network.framework apps use a user-space stack (Skywalk) that pf never sees, so `net.link.generic.system.enable_netagent` is held at 0. Connections that were already open keep bypassing it, which is why the first start after a jailbreak restarts Wi-Fi.
+- Startup order is firewall, tun, DNS. If the daemon or the core dies, the firewall rules stay.
+- Hostnames are resolved by the proxy, or by your DNS server through the proxy.
+- The only direct connection while it's on is a DoH lookup of the proxy server's own hostname, when a list loads or the core restarts.
+- The IP and city on the home screen come from ip-api.com, through the proxy when on and directly when off. There's a switch for it in Settings.
 
 ## Command line
 
-As root: `bounce on`, `off`, `status`, `random`, `next`, `previous`, `fastest`, `select <proxy>`, `groups`, `use <list id>`,
-`import <name> <file> [socks5]`, `settings`, `set <key> <value>`, `leakcheck`, `sniff 20`, `connections`, `log`, `report`, `pf-off`.
-Links for the Shortcuts app: `bounce://random`, `next`, `previous`, `fastest`, `on`.
+Run as root:
 
-## Parts
+```
+bounce on | off | status
+bounce next | previous | random | fastest | select <proxy>
+bounce groups | use <list id> | import <name> <file> [socks5]
+bounce settings | set <key> <value>
+bounce leakcheck | sniff 20 | connections | log | report | pf-off
+```
 
-| On the phone | Source |
-| --- | --- |
-| `/Applications/Bounce.app` | `src/app` (Objective-C), `src/web` (web remote) |
-| `/usr/local/bin/bounce`, root service and command line | `src/daemon` (Go) |
-| `/usr/local/libexec/bounce-core`, the engine | sing-box 1.14.10 with `patches/` |
-| `/var/root/Library/Bounce`, lists and settings, readable by root only | |
+URL scheme for Shortcuts: `bounce://random`, `next`, `previous`, `fastest`, `on`.
 
-## Build
+## Building
 
-On Linux or WSL with Theos (its clang, `ldid` and an iOS 16.5 SDK), Go 1.26 and `fakeroot`: run `./release.sh`.
-Paths are in `env.sh`. `leaktest/leaktest.m` runs 16 checks, most of them attempts to get around the proxy. Run it with protection off first to see the difference (`ROUTER=<router ip>`).
+You need Linux or WSL with Theos (clang, `ldid`, iOS 16.5 SDK), Go 1.26 and `fakeroot`. Set your paths in `env.sh` and run `./release.sh`.
+
+- `src/app`: the app (Objective-C)
+- `src/web`: web UI
+- `src/daemon`: root daemon and CLI (Go)
+- `patches`: changes to sing-box 1.14.10
+- `leaktest`: 16 checks, most of them attempts to get around the proxy. Set `ROUTER=<router ip>`, and run it with Bounce off first for a baseline.
 
 ## License
 
-GPL 3 or later, see `LICENSE` and `NOTICE`. The engine is a modified build of [sing-box](https://github.com/SagerNet/sing-box).
-Bounce is not made, endorsed or supported by the sing-box project.
+GPL-3.0-or-later, see `LICENSE` and `NOTICE`. The core is a modified [sing-box](https://github.com/SagerNet/sing-box). This project isn't made or endorsed by the sing-box project.
