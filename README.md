@@ -1,6 +1,6 @@
 # Bounce Proxy Switcher
 
-Jailbreak tweak for iOS 14 that sends the whole phone through an HTTP or SOCKS5 proxy. Basically sing-box for phones that can't run sing-box.
+Proxy switcher tweak for jailbroken iOS 14. It sends the whole phone through an HTTP or SOCKS5 proxy. Basically sing-box for phones that can't run sing-box.
 
 The sing-box app needs iOS 15 and my XR is stuck on 14.7.1, so I wrote this. It runs a patched sing-box core as root, sends all TCP through a tun interface, and uses pf to drop anything that tries to go around it.
 
